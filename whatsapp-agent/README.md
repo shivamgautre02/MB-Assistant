@@ -45,6 +45,8 @@ Repeat for each teammate. A login that is not in `operators` sees nothing.
 
 Create a key at https://openrouter.ai/keys. Set `AI_MODEL` to any model id from https://openrouter.ai/models.
 
+`AI_MODEL` can list several models separated by commas; OpenRouter tries them in order when one is busy. Free models (ids ending in `:free`) cost nothing, but OpenRouter allows 50 free requests a day until you have bought $10 of credit once (then 1,000 a day), they are slower, their Marathi and Hindi are weaker, and their providers may use the messages for training. For better answers use a paid model such as `anthropic/claude-haiku-5.5`.
+
 ### 5. Meta
 
 1. At https://developers.facebook.com create a **Business** app and add **WhatsApp**.
@@ -96,7 +98,7 @@ All routes except the webhook need a signed-in operator.
 
 - WhatsApp only allows normal replies within 24 hours of the customer's last message. After that Meta requires an approved template, which this app does not send.
 - Photos, voice notes and files show up as `[image]`, `[audio]` and so on. The AI cannot open them.
-- If the AI call fails, the customer gets no reply. The message is still in the dashboard and the error is in the server log.
+- If the AI cannot answer (model busy, free requests used up for the day, or WhatsApp refused the reply), the customer gets no reply, and the chat switches to Human mode so it shows as unread in the dashboard. The error is in the server log.
 - AI replies are limited, so the AI never loops with another bot or runs up costs. A chat that gets 10 AI replies in 10 minutes, or any chat once 1,000 AI replies were sent this month, switches to Human mode and shows as unread. The month is counted in both UTC and Indian time, and the limit holds until both have restarted. Change these numbers with `AI_MAX_REPLIES_PER_CHAT`, `AI_CHAT_WINDOW_MINUTES` and `AI_MAX_REPLIES_PER_MONTH`. Replies you send from the dashboard are never limited. When a new month starts, switch the chats back to AI yourself.
 
 ## Troubleshooting

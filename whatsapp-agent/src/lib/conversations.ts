@@ -64,14 +64,8 @@ export async function replyWithAI(message: StoredMessage) {
 
   const limit = await aiReplyLimit(message.conversationId);
   if (limit) {
-    // A person takes over: in Human mode the chat shows as unread in the dashboard.
     console.warn("AI reply limit reached, chat handed to a person", message.conversationId, limit);
-    const { error } = await adminClient()
-      .from("conversations")
-      .update({ mode: "human" })
-      .eq("id", message.conversationId)
-      .eq("mode", "agent");
-    if (error) throw error;
+    await handToPerson(message.conversationId);
     return;
   }
 
@@ -83,12 +77,29 @@ export async function replyWithAI(message: StoredMessage) {
     .limit(HISTORY_LENGTH);
   if (error) throw error;
 
-  const reply = await generateReply((data as Pick<Message, "role" | "content">[]).reverse());
+  try {
+    const reply = await generateReply((data as Pick<Message, "role" | "content">[]).reverse());
 
-  // Generating takes seconds: someone may have taken over, or the customer may
-  // have written again, in which case that message's own run answers both.
-  if (!(await shouldReply(message))) return;
-  await sendAndStore(message.conversationId, message.phone, toWhatsAppText(reply), "ai");
+    // Generating takes seconds: someone may have taken over, or the customer may
+    // have written again, in which case that message's own run answers both.
+    if (!(await shouldReply(message))) return;
+    await sendAndStore(message.conversationId, message.phone, toWhatsAppText(reply), "ai");
+  } catch (error) {
+    // The customer got no answer (AI busy, out of free requests, or WhatsApp
+    // refused): make sure a person sees the chat.
+    await handToPerson(message.conversationId).catch((e) => console.error("Hand-over failed", e));
+    throw error;
+  }
+}
+
+/** Switches a chat to Human mode, where it shows as unread in the dashboard. */
+async function handToPerson(conversationId: string) {
+  const { error } = await adminClient()
+    .from("conversations")
+    .update({ mode: "human" })
+    .eq("id", conversationId)
+    .eq("mode", "agent");
+  if (error) throw error;
 }
 
 /** Sends text over WhatsApp, saving each part once WhatsApp accepts it. */
