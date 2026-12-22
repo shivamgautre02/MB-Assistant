@@ -1,5 +1,6 @@
 import "server-only";
 import { generateReply } from "@/lib/ai";
+import { aiReplyLimit } from "@/lib/reply-limits";
 import { adminClient } from "@/lib/supabase";
 import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
 import { sendWhatsAppMessage, splitText, toWhatsAppText, type IncomingMessage } from "@/lib/whatsapp";
@@ -60,6 +61,19 @@ async function shouldReply({ id, conversationId }: StoredMessage) {
 
 export async function replyWithAI(message: StoredMessage) {
   if (!(await shouldReply(message))) return;
+
+  const limit = await aiReplyLimit(message.conversationId);
+  if (limit) {
+    // A person takes over: in Human mode the chat shows as unread in the dashboard.
+    console.warn("AI reply limit reached, chat handed to a person", message.conversationId, limit);
+    const { error } = await adminClient()
+      .from("conversations")
+      .update({ mode: "human" })
+      .eq("id", message.conversationId)
+      .eq("mode", "agent");
+    if (error) throw error;
+    return;
+  }
 
   const { data, error } = await adminClient()
     .from("messages")

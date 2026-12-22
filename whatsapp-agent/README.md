@@ -97,6 +97,7 @@ All routes except the webhook need a signed-in operator.
 - WhatsApp only allows normal replies within 24 hours of the customer's last message. After that Meta requires an approved template, which this app does not send.
 - Photos, voice notes and files show up as `[image]`, `[audio]` and so on. The AI cannot open them.
 - If the AI call fails, the customer gets no reply. The message is still in the dashboard and the error is in the server log.
+- AI replies are limited, so the AI never loops with another bot or runs up costs. A chat that gets 10 AI replies in 10 minutes, or any chat once 1,000 AI replies were sent this month, switches to Human mode and shows as unread. The month is counted in both UTC and Indian time, and the limit holds until both have restarted. Change these numbers with `AI_MAX_REPLIES_PER_CHAT`, `AI_CHAT_WINDOW_MINUTES` and `AI_MAX_REPLIES_PER_MONTH`. Replies you send from the dashboard are never limited. When a new month starts, switch the chats back to AI yourself.
 
 ## Troubleshooting
 
@@ -105,6 +106,7 @@ All routes except the webhook need a signed-in operator.
 | Webhook verification fails | `WHATSAPP_VERIFY_TOKEN` matches Meta; restart after editing `.env.local` |
 | Webhook returns 401 | `META_APP_SECRET` is the secret of this same app |
 | Message shows up, no AI reply | Conversation is in AI mode; `OPENROUTER_API_KEY`, `AI_MODEL` and OpenRouter credit; server log |
+| A chat switched to Human by itself | An AI reply limit was reached ("AI reply limit reached" in the server log); see Good to know |
 | "Ignored message for another phone number id" in the log | `WHATSAPP_PHONE_NUMBER_ID` (it is not the phone number itself) |
 | "This account has no access yet" | Step 3, part 2 |
 | Sending fails | The token has not expired, and the customer wrote in the last 24 hours |
