@@ -112,12 +112,17 @@ export function splitText(text: string, max = MAX_LENGTH): string[] {
 /** Sends one text message and returns its WhatsApp message id. */
 export async function sendWhatsAppMessage(to: string, body: string): Promise<string | null> {
   const version = process.env.WHATSAPP_API_VERSION || "v22.0";
+  const token = requireEnv("WHATSAPP_ACCESS_TOKEN").trim();
+  // A token pasted together with other lines would otherwise fail with an error that prints it.
+  if (/\s/.test(token)) {
+    throw new Error("WHATSAPP_ACCESS_TOKEN contains a space or line break. Paste only the token.");
+  }
   const res = await fetch(
-    `https://graph.facebook.com/${version}/${requireEnv("WHATSAPP_PHONE_NUMBER_ID")}/messages`,
+    `https://graph.facebook.com/${version}/${requireEnv("WHATSAPP_PHONE_NUMBER_ID").trim()}/messages`,
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${requireEnv("WHATSAPP_ACCESS_TOKEN")}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body } }),
