@@ -19,13 +19,18 @@ export function Dashboard() {
   const [incoming, setIncoming] = useState<Message[]>([]);
   const [syncKey, setSyncKey] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Counts list loads and mode changes, so a load that started earlier can't overwrite newer data.
+  const generation = useRef(0);
 
   const refresh = useCallback(async () => {
+    const mine = ++generation.current;
     try {
-      setConversations(await api<Conversation[]>("/api/conversations"));
+      const list = await api<Conversation[]>("/api/conversations");
+      if (mine !== generation.current) return;
+      setConversations(list);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (mine === generation.current) setError((e as Error).message);
     }
   }, []);
 
@@ -76,6 +81,7 @@ export function Dashboard() {
 
   async function changeMode(id: string, mode: Mode) {
     await api(`/api/conversations/${id}`, "PATCH", { mode });
+    generation.current++;
     setConversations((list) => list?.map((c) => (c.id === id ? { ...c, mode } : c)) ?? null);
   }
 
