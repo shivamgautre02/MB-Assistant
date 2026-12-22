@@ -32,6 +32,7 @@ export function ChatPanel({ conversation, incoming, syncKey, onBack, onModeChang
   const [now, setNow] = useState(() => Date.now());
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const loadedOnce = useRef(false);
 
   const add = useCallback((list: Message[]) => setFetched((old) => merge(old ?? [], list)), []);
 
@@ -41,8 +42,11 @@ export function ChatPanel({ conversation, incoming, syncKey, onBack, onModeChang
       .then((page) => {
         if (!current) return;
         add(page);
-        // Only the first load decides this; later ones just fill gaps.
-        if (syncKey <= 1) setHasEarlier(page.length === MESSAGE_PAGE_SIZE);
+        // Only this chat's first load decides this; reloads after a reconnect just fill gaps.
+        if (!loadedOnce.current) {
+          loadedOnce.current = true;
+          setHasEarlier(page.length === MESSAGE_PAGE_SIZE);
+        }
       })
       .catch((e: Error) => current && setError(e.message));
     return () => {

@@ -1,7 +1,13 @@
 export function Avatar({ name, phone }: { name: string | null; phone: string }) {
-  const initials = name
-    ? name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase()
-    : phone.slice(-2);
+  // First letter of the first two words; WhatsApp names often start with an emoji or a symbol.
+  const initials =
+    name
+      ?.split(/\s+/)
+      .map((word) => word.match(/\p{L}/u)?.[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || phone.slice(-2);
   return (
     <span
       aria-hidden
