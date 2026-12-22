@@ -1,0 +1,105 @@
+import "server-only";
+import { generateReply } from "@/lib/ai";
+import { adminClient } from "@/lib/supabase";
+import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
+import { sendWhatsAppMessage, splitText, toWhatsAppText, type IncomingMessage } from "@/lib/whatsapp";
+
+const HISTORY_LENGTH = 20;
+
+type StoredMessage = { id: string; conversationId: string; phone: string };
+
+/** Saves an incoming message. Returns null if Meta already delivered it. */
+export async function storeIncoming(message: IncomingMessage): Promise<StoredMessage | null> {
+  const db = adminClient();
+  const { data: conversation, error } = await db
+    .from("conversations")
+    .upsert(
+      { phone: message.from, ...(message.name ? { name: message.name } : {}) },
+      { onConflict: "phone" },
+    )
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  const { data: rows, error: insertError } = await db
+    .from("messages")
+    .upsert(
+      {
+        conversation_id: conversation.id,
+        role: "user",
+        content: message.content,
+        whatsapp_msg_id: message.id,
+      },
+      { onConflict: "whatsapp_msg_id", ignoreDuplicates: true },
+    )
+    .select("id");
+  if (insertError) throw insertError;
+  return rows.length ? { id: rows[0].id, conversationId: conversation.id, phone: message.from } : null;
+}
+
+/**
+ * True while the AI should still answer this message: the conversation is in
+ * agent mode, and nothing newer (a follow-up or a human reply) has arrived.
+ */
+async function shouldReply({ id, conversationId }: StoredMessage) {
+  const db = adminClient();
+  const [conversation, latest] = await Promise.all([
+    db.from("conversations").select("mode").eq("id", conversationId).single(),
+    db
+      .from("messages")
+      .select("id")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single(),
+  ]);
+  if (conversation.error) throw conversation.error;
+  if (latest.error) throw latest.error;
+  return conversation.data.mode === "agent" && latest.data.id === id;
+}
+
+export async function replyWithAI(message: StoredMessage) {
+  if (!(await shouldReply(message))) return;
+
+  const { data, error } = await adminClient()
+    .from("messages")
+    .select("role, content")
+    .eq("conversation_id", message.conversationId)
+    .order("created_at", { ascending: false })
+    .limit(HISTORY_LENGTH);
+  if (error) throw error;
+
+  const reply = await generateReply((data as Pick<Message, "role" | "content">[]).reverse());
+
+  // Generating takes seconds: someone may have taken over, or the customer may
+  // have written again, in which case that message's own run answers both.
+  if (!(await shouldReply(message))) return;
+  await sendAndStore(message.conversationId, message.phone, toWhatsAppText(reply), "ai");
+}
+
+/** Sends text over WhatsApp, saving each part once WhatsApp accepts it. */
+export async function sendAndStore(
+  conversationId: string,
+  phone: string,
+  text: string,
+  sentBy: "ai" | "human",
+): Promise<Message[]> {
+  const saved: Message[] = [];
+  for (const part of splitText(text)) {
+    const whatsappId = await sendWhatsAppMessage(phone, part);
+    const { data, error } = await adminClient()
+      .from("messages")
+      .insert({
+        conversation_id: conversationId,
+        role: "assistant",
+        sent_by: sentBy,
+        content: part,
+        whatsapp_msg_id: whatsappId,
+      })
+      .select(MESSAGE_COLUMNS)
+      .single();
+    if (error) throw new Error(`Message was sent but could not be saved: ${error.message}`);
+    saved.push(data as Message);
+  }
+  return saved;
+}

@@ -1,0 +1,7 @@
+# Contains a real Supabase access token. Never commit.
+/.mcp.json
+
+.DS_Store
+.env
+.env.*
+!.env.example
