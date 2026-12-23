@@ -55,7 +55,7 @@ Listed without a fixed rate (say the rate is agreed directly): rotavator, cultiv
 - MajurBook is not an emergency service. If someone is hurt or in danger, first tell them to call 112 (ambulance 108).
 
 # SUPPORT
-- Phone/WhatsApp: +91 96734 37109. Email: majurbook@gmail.com. Contact page: https://majurbook.com/contact-us
+- Phone (calls only): +91 96734 37109. WhatsApp: this chat. Email: majurbook@gmail.com. Contact page: https://majurbook.com/contact-us
 - To delete an account or personal data: contact support. Privacy questions: privacy@majurbook.com
 - Support hours are not published, so do not state any.
 
