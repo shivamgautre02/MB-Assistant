@@ -45,7 +45,7 @@ Repeat for each teammate. A login that is not in `operators` sees nothing.
 
 Create a key at https://openrouter.ai/keys. Set `AI_MODEL` to any model id from https://openrouter.ai/models.
 
-`AI_MODEL` can list several models separated by commas; OpenRouter tries them in order when one is busy. Free models (ids ending in `:free`) cost nothing, but OpenRouter allows 50 free requests a day until you have bought $10 of credit once (then 1,000 a day), they are slower, their Marathi and Hindi are weaker, and their providers may use the messages for training. For better answers use a paid model such as `anthropic/claude-haiku-5.5`.
+`AI_MODEL` can list several models separated by commas. The app tries them in order: it moves on when one is busy or has not answered in 20 seconds, for up to 50 seconds in all. Every try may count towards the free daily requests. Free models (ids ending in `:free`) cost nothing, but OpenRouter allows 50 free requests a day until you have bought $10 of credit once (then 1,000 a day), they are slower, their Marathi and Hindi are weaker, and their providers may use the messages for training. For better answers use a paid model such as `anthropic/claude-haiku-5.5`.
 
 ### 5. Meta
 
