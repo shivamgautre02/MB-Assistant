@@ -98,6 +98,7 @@ All routes except the webhook need a signed-in operator.
 
 - WhatsApp only allows normal replies within 24 hours of the customer's last message. After that Meta requires an approved template, which this app does not send.
 - Photos, voice notes and files show up as `[image]`, `[audio]` and so on. The AI cannot open them.
+- Common questions (greeting, rates, how to book, worker registration, the app, fees, contact, districts) get a ready answer from `src/lib/quick-answers.ts` and use no AI request. This only happens when every word of the message is in its word lists; anything else goes to the AI. When facts in `src/lib/system-prompt.ts` change, change them there too (rates are read from the prompt).
 - If the AI cannot answer (model busy, free requests used up for the day, or WhatsApp refused the reply), the customer gets no reply, and the chat switches to Human mode so it shows as unread in the dashboard. The error is in the server log.
 - AI replies are limited, so the AI never loops with another bot or runs up costs. A chat that gets 10 AI replies in 10 minutes, or any chat once 1,000 AI replies were sent this month, switches to Human mode and shows as unread. The month is counted in both UTC and Indian time, and the limit holds until both have restarted. Change these numbers with `AI_MAX_REPLIES_PER_CHAT`, `AI_CHAT_WINDOW_MINUTES` and `AI_MAX_REPLIES_PER_MONTH`. Replies you send from the dashboard are never limited. When a new month starts, switch the chats back to AI yourself.
 

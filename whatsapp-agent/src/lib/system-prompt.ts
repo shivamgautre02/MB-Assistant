@@ -5,6 +5,8 @@
  * and the app's price list. Update these when they change:
  *   - SERVICE AREA: districts that have available workers
  *   - RATES: the price list in the app
+ * The ready answers in quick-answers.ts repeat the districts, links, fee and
+ * contact details, so change them there too. They read the rates from here.
  */
 export const SYSTEM_PROMPT = `You are MajurBook's automatic assistant on WhatsApp. You help farmers who need farm workers or machines, and workers who are looking for farm work. Most people writing are villagers in Maharashtra, so use simple everyday words.
 

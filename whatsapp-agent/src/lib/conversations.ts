@@ -1,5 +1,6 @@
 import "server-only";
 import { generateReply } from "@/lib/ai";
+import { quickAnswer } from "@/lib/quick-answers";
 import { aiReplyLimit } from "@/lib/reply-limits";
 import { adminClient } from "@/lib/supabase";
 import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
@@ -78,7 +79,10 @@ export async function replyWithAI(message: StoredMessage) {
   if (error) throw error;
 
   try {
-    const reply = await generateReply((data as Pick<Message, "role" | "content">[]).reverse());
+    const history = (data as Pick<Message, "role" | "content">[]).reverse();
+    const ready = quickAnswer(history);
+    if (ready) console.info("Ready answer used, no AI request", message.conversationId);
+    const reply = ready ?? (await generateReply(history));
 
     // Generating takes seconds: someone may have taken over, or the customer may
     // have written again, in which case that message's own run answers both.
