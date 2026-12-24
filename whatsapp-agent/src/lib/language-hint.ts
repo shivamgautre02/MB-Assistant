@@ -9,8 +9,8 @@ import type { Message } from "@/lib/types";
 const WORDS = {
   Marathi:
     "payje pahije pahijet paije payjet havet hava havi mala sati sathi saathi ahe aahe ahet aahet kuthe kuthla kadhi " +
-    "kiti kasa kashi sanga dya ani aani shetat sheti madhe udya amhi tumhi majha majhi maza mazi tumcha tumchi milel karaycha karaychi " +
-    "आहे आहेत पाहिजे पाहिजेत हवा हवी हवे हवेत मला साठी कुठे कधी काय किती कसा कशी सांगा द्या आणि शेतात मध्ये उद्या आम्ही तुम्ही माझा माझी माझे तुमचा तुमची मिळेल",
+    "kiti kasa kashi kase sanga dya ani aani shetat sheti madhe udya amhi tumhi majha majhi maza mazi tumcha tumchi milel karaycha karaychi karayche " +
+    "आहे आहेत पाहिजे पाहिजेत हवा हवी हवे हवेत मला साठी कुठे कधी काय किती कसा कशी कसे सांगा द्या आणि शेतात मध्ये उद्या आम्ही तुम्ही माझा माझी माझे तुमचा तुमची मिळेल",
   Hindi:
     "chahiye chaiye chahie mujhe muje hai hain liye kahan kaha kab kya kitna kitne kaise batao bataye bataiye dijiye mera meri mere aap aapka hum mein karna milega " +
     "है हैं चाहिए मुझे लिए कहाँ कहां कब क्या कितना कितने कैसे बताओ बताइए बताएं दीजिए मेरा मेरी मेरे आप हम में मैं और करना मिलेगा",
@@ -23,7 +23,7 @@ const LANGUAGE_OF = new Map(
   ),
 );
 
-/** The language buttons a new customer gets, and the same names typed. */
+/** Names of the languages, for someone who answers with just that. */
 const CHOICES: Record<string, Language> = {
   मराठी: "Marathi", marathi: "Marathi",
   हिंदी: "Hindi", हिन्दी: "Hindi", hindi: "Hindi",
