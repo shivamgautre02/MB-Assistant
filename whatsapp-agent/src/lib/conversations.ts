@@ -1,11 +1,10 @@
 import "server-only";
 import { generateReply } from "@/lib/ai";
-import { quickAnswer, type Menu } from "@/lib/quick-answers";
+import { quickAnswer } from "@/lib/quick-answers";
 import { aiReplyLimit } from "@/lib/reply-limits";
 import { adminClient } from "@/lib/supabase";
 import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
 import {
-  menuMessage,
   sendWhatsAppMessage,
   splitText,
   toWhatsAppText,
@@ -146,7 +145,7 @@ export async function replyWithAI(message: StoredMessage) {
     // Generating takes seconds: someone may have taken over, or the customer may
     // have written again, in which case that message's own run answers both.
     if (!(await shouldReply(message))) return;
-    await sendAndStore(message.conversationId, message.phone, reply, "ai", ready?.menu);
+    await sendAndStore(message.conversationId, message.phone, reply, "ai");
     if (ready?.handOver) await handToPerson(message.conversationId);
   } catch (error) {
     // The customer got no answer (AI busy, out of free requests, or WhatsApp
@@ -166,17 +165,16 @@ async function handToPerson(conversationId: string) {
   if (error) throw error;
 }
 
-/** Sends text, or a menu that `text` describes, saving each part once WhatsApp accepts it. */
+/** Sends text over WhatsApp, saving each part once WhatsApp accepts it. */
 export async function sendAndStore(
   conversationId: string,
   phone: string,
   text: string,
   sentBy: "ai" | "human",
-  menu?: Menu,
 ): Promise<Message[]> {
   const saved: Message[] = [];
   for (const part of splitText(text)) {
-    const whatsappId = await deliver(phone, menu ? menuMessage(menu) : { type: "text", text: { body: part } });
+    const whatsappId = await deliver(phone, { type: "text", text: { body: part } });
     const { data, error } = await adminClient()
       .from("messages")
       .insert({
