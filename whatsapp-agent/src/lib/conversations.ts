@@ -5,6 +5,7 @@ import { aiReplyLimit } from "@/lib/reply-limits";
 import { adminClient } from "@/lib/supabase";
 import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
 import { sendWhatsAppMessage, splitText, toWhatsAppText, type IncomingMessage } from "@/lib/whatsapp";
+import { sendYCloudMessage, usesYCloud, type OwnerMessage } from "@/lib/ycloud";
 
 const HISTORY_LENGTH = 20;
 
@@ -37,6 +38,44 @@ export async function storeIncoming(message: IncomingMessage): Promise<StoredMes
     .select("id");
   if (insertError) throw insertError;
   return rows.length ? { id: rows[0].id, conversationId: conversation.id, phone: message.from } : null;
+}
+
+/**
+ * The owner wrote to someone from the WhatsApp Business app: the AI stays out of
+ * that chat from now on, until it is switched back to AI in the dashboard. This
+ * also covers people the owner wrote to first.
+ */
+export async function storeOwnerMessage(message: OwnerMessage) {
+  const db = adminClient();
+  const { data: known, error: knownError } = await db
+    .from("messages")
+    .select("id")
+    .eq("whatsapp_msg_id", message.id)
+    .maybeSingle();
+  if (knownError) throw knownError;
+  if (known) return;
+
+  const { data: conversation, error } = await db
+    .from("conversations")
+    .upsert(
+      { phone: message.to, mode: "human", last_read_at: new Date().toISOString() },
+      { onConflict: "phone" },
+    )
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  const { error: insertError } = await db.from("messages").upsert(
+    {
+      conversation_id: conversation.id,
+      role: "assistant",
+      sent_by: "human",
+      content: message.content,
+      whatsapp_msg_id: message.id,
+    },
+    { onConflict: "whatsapp_msg_id", ignoreDuplicates: true },
+  );
+  if (insertError) throw insertError;
 }
 
 /**
@@ -115,7 +154,7 @@ export async function sendAndStore(
 ): Promise<Message[]> {
   const saved: Message[] = [];
   for (const part of splitText(text)) {
-    const whatsappId = await sendWhatsAppMessage(phone, part);
+    const whatsappId = await (usesYCloud() ? sendYCloudMessage : sendWhatsAppMessage)(phone, part);
     const { data, error } = await adminClient()
       .from("messages")
       .insert({

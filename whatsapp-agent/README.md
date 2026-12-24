@@ -81,18 +81,30 @@ Send your WhatsApp number a message to test it.
 
 Import the project in https://vercel.com, add every variable from `.env.local`, and deploy. Then change the callback URL in Meta to the Vercel address.
 
+### 10. Optional: use a number that is already in the WhatsApp Business app
+
+Meta calls this coexistence: the phone app and the bot share one number. Meta only allows it through a partner, so the app can use [YCloud](https://www.ycloud.com) instead of Meta directly.
+
+1. In YCloud, open **WhatsApp accounts > Create Channel > WhatsApp Business APP Coexistence** and scan the QR code with the phone. You do not need to share your chat history. Meta also asks for business verification.
+2. In **Developers > Webhook**, add `https://YOUR-URL/api/webhook/ycloud` with the events `whatsapp.inbound_message.received`, `whatsapp.smb.message.echoes` and `whatsapp.message.updated`. Copy the secret.
+3. Set `YCLOUD_API_KEY`, `YCLOUD_WEBHOOK_SECRET` and `YCLOUD_PHONE_NUMBER`, and deploy again. From then on messages sent straight by Meta are ignored.
+4. In the phone app, turn off the Greeting and Away messages. The app may report them as messages from you, which would silence the bot in every new chat.
+
+When you write to someone from the phone, the bot stays out of that chat (Human mode) until you switch it back in the dashboard. Numbers in `AI_IGNORE_NUMBERS` are never answered or stored. YCloud can read the messages that pass through it.
+
 ## API
 
 | Method | Route | What it does |
 |---|---|---|
 | GET | `/api/webhook` | Meta's verification |
 | POST | `/api/webhook` | Receives messages (checked by signature) |
+| POST | `/api/webhook/ycloud` | Receives messages through YCloud (checked by signature) |
 | GET | `/api/conversations` | Conversations with last message and unread count |
 | PATCH | `/api/conversations/[id]` | `{ "mode": "agent" \| "human" }`, `{ "read": true }` |
 | GET | `/api/conversations/[id]/messages` | Latest 100 messages; `?before=<created_at>` for older |
 | POST | `/api/conversations/[id]/send` | `{ "text": "..." }` sends a message yourself |
 
-All routes except the webhook need a signed-in operator.
+All routes except the webhooks need a signed-in operator.
 
 ## Good to know
 
@@ -110,6 +122,7 @@ All routes except the webhook need a signed-in operator.
 | Webhook returns 401 | `META_APP_SECRET` is the secret of this same app |
 | Message shows up, no AI reply | Conversation is in AI mode; `OPENROUTER_API_KEY`, `AI_MODEL` and OpenRouter credit; server log |
 | A chat switched to Human by itself | An AI reply limit was reached ("AI reply limit reached" in the server log); see Good to know |
+| Webhook `/api/webhook/ycloud` returns 401 | `YCLOUD_API_KEY` is set and `YCLOUD_WEBHOOK_SECRET` is the secret of this endpoint |
 | "Ignored message for another phone number id" in the log | `WHATSAPP_PHONE_NUMBER_ID` (it is not the phone number itself) |
 | "This account has no access yet" | Step 3, part 2 |
 | Sending fails | The token has not expired, and the customer wrote in the last 24 hours |
