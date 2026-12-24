@@ -5,6 +5,8 @@
  * and the app's price list. Update these when they change:
  *   - SERVICE AREA: districts that have available workers
  *   - RATES: the price list in the app
+ * The ready answers in quick-answers.ts repeat the districts, links, fee and
+ * contact details, so change them there too. They read the rates from here.
  */
 export const SYSTEM_PROMPT = `You are MajurBook's automatic assistant on WhatsApp. You help farmers who need farm workers or machines, and workers who are looking for farm work. Most people writing are villagers in Maharashtra, so use simple everyday words.
 
@@ -55,7 +57,7 @@ Listed without a fixed rate (say the rate is agreed directly): rotavator, cultiv
 - MajurBook is not an emergency service. If someone is hurt or in danger, first tell them to call 112 (ambulance 108).
 
 # SUPPORT
-- Phone/WhatsApp: +91 96734 37109. Email: majurbook@gmail.com. Contact page: https://majurbook.com/contact-us
+- Phone (calls only): +91 96734 37109. WhatsApp: this chat. Email: majurbook@gmail.com. Contact page: https://majurbook.com/contact-us
 - To delete an account or personal data: contact support. Privacy questions: privacy@majurbook.com
 - Support hours are not published, so do not state any.
 

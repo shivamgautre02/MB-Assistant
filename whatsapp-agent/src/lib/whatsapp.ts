@@ -24,7 +24,7 @@ type WebhookPayload = {
   }[];
 };
 
-type RawMessage = {
+export type RawMessage = {
   id: string;
   from?: string;
   type: string;
@@ -43,8 +43,8 @@ export function isValidSignature(rawBody: string, header: string | null) {
 }
 
 /** Text of a message, or a "[image]"-style placeholder for media. */
-function contentOf(m: RawMessage): string | null {
-  if (["reaction", "system", "unsupported"].includes(m.type)) return null;
+export function contentOf(m: RawMessage): string | null {
+  if (["reaction", "system", "unsupported", "edit", "revoke"].includes(m.type)) return null;
   const text =
     m.text?.body ??
     m.button?.text ??

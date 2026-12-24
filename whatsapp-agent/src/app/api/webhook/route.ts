@@ -1,7 +1,8 @@
-import { after, type NextRequest } from "next/server";
-import { replyWithAI, storeIncoming } from "@/lib/conversations";
+import type { NextRequest } from "next/server";
 import { requireEnv } from "@/lib/env";
+import { receiveMessages } from "@/lib/incoming";
 import { isValidSignature, parseWebhook } from "@/lib/whatsapp";
+import { usesYCloud } from "@/lib/ycloud";
 
 export const maxDuration = 60;
 
@@ -24,24 +25,12 @@ export async function POST(request: NextRequest) {
     return new Response("Invalid signature", { status: 401 });
   }
 
-  // Save before answering: if saving fails, the 500 makes Meta try again. The
-  // slow AI reply runs after the response so Meta never waits for it.
-  let failed = false;
-  for (const message of parseWebhook(JSON.parse(rawBody))) {
-    try {
-      const stored = await storeIncoming(message);
-      if (!stored) continue;
-      after(async () => {
-        try {
-          await replyWithAI(stored);
-        } catch (error) {
-          console.error("AI reply failed", stored.conversationId, error);
-        }
-      });
-    } catch (error) {
-      failed = true;
-      console.error("Could not save message", message.id, error);
-    }
+  const messages = parseWebhook(JSON.parse(rawBody));
+  if (usesYCloud()) {
+    // Replies now leave from the YCloud number, so a message to the old number must not be answered.
+    if (messages.length) console.warn("Ignored a message sent straight by Meta: YCloud is in use");
+    return new Response("OK");
   }
-  return new Response(failed ? "Error" : "OK", { status: failed ? 500 : 200 });
+  const ok = await receiveMessages(messages);
+  return new Response(ok ? "OK" : "Error", { status: ok ? 200 : 500 });
 }
