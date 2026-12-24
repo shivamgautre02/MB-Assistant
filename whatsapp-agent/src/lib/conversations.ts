@@ -1,15 +1,25 @@
 import "server-only";
 import { generateReply } from "@/lib/ai";
-import { quickAnswer } from "@/lib/quick-answers";
+import { quickAnswer, type Menu } from "@/lib/quick-answers";
 import { aiReplyLimit } from "@/lib/reply-limits";
 import { adminClient } from "@/lib/supabase";
 import { MESSAGE_COLUMNS, type Message } from "@/lib/types";
-import { sendWhatsAppMessage, splitText, toWhatsAppText, type IncomingMessage } from "@/lib/whatsapp";
+import {
+  menuMessage,
+  sendWhatsAppMessage,
+  splitText,
+  toWhatsAppText,
+  type IncomingMessage,
+  type OutgoingMessage,
+} from "@/lib/whatsapp";
 import { sendYCloudMessage, usesYCloud, type OwnerMessage } from "@/lib/ycloud";
 
 const HISTORY_LENGTH = 20;
 
-type StoredMessage = { id: string; conversationId: string; phone: string };
+type StoredMessage = { id: string; whatsappId: string; conversationId: string; phone: string };
+
+const deliver = (phone: string, message: OutgoingMessage) =>
+  (usesYCloud() ? sendYCloudMessage : sendWhatsAppMessage)(phone, message);
 
 /** Saves an incoming message. Returns null if Meta already delivered it. */
 export async function storeIncoming(message: IncomingMessage): Promise<StoredMessage | null> {
@@ -37,7 +47,9 @@ export async function storeIncoming(message: IncomingMessage): Promise<StoredMes
     )
     .select("id");
   if (insertError) throw insertError;
-  return rows.length ? { id: rows[0].id, conversationId: conversation.id, phone: message.from } : null;
+  return rows.length
+    ? { id: rows[0].id, whatsappId: message.id, conversationId: conversation.id, phone: message.from }
+    : null;
 }
 
 /**
@@ -121,12 +133,21 @@ export async function replyWithAI(message: StoredMessage) {
     const history = (data as Pick<Message, "role" | "content">[]).reverse();
     const ready = quickAnswer(history);
     if (ready) console.info("Ready answer used, no AI request", message.conversationId);
-    const reply = ready ?? (await generateReply(history));
+    if (ready && "reaction" in ready) {
+      // Only a courtesy, so a failure is not worth a person's time.
+      await deliver(message.phone, {
+        type: "reaction",
+        reaction: { message_id: message.whatsappId, emoji: ready.reaction },
+      }).catch((e) => console.error("Reaction failed", message.conversationId, e));
+      return;
+    }
+    const reply = ready?.text ?? toWhatsAppText(await generateReply(history));
 
     // Generating takes seconds: someone may have taken over, or the customer may
     // have written again, in which case that message's own run answers both.
     if (!(await shouldReply(message))) return;
-    await sendAndStore(message.conversationId, message.phone, toWhatsAppText(reply), "ai");
+    await sendAndStore(message.conversationId, message.phone, reply, "ai", ready?.menu);
+    if (ready?.handOver) await handToPerson(message.conversationId);
   } catch (error) {
     // The customer got no answer (AI busy, out of free requests, or WhatsApp
     // refused): make sure a person sees the chat.
@@ -145,16 +166,17 @@ async function handToPerson(conversationId: string) {
   if (error) throw error;
 }
 
-/** Sends text over WhatsApp, saving each part once WhatsApp accepts it. */
+/** Sends text, or a menu that `text` describes, saving each part once WhatsApp accepts it. */
 export async function sendAndStore(
   conversationId: string,
   phone: string,
   text: string,
   sentBy: "ai" | "human",
+  menu?: Menu,
 ): Promise<Message[]> {
   const saved: Message[] = [];
   for (const part of splitText(text)) {
-    const whatsappId = await (usesYCloud() ? sendYCloudMessage : sendWhatsAppMessage)(phone, part);
+    const whatsappId = await deliver(phone, menu ? menuMessage(menu) : { type: "text", text: { body: part } });
     const { data, error } = await adminClient()
       .from("messages")
       .insert({

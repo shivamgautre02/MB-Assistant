@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { requireEnv } from "@/lib/env";
+import type { Menu } from "@/lib/quick-answers";
 
 const MAX_LENGTH = 4096; // WhatsApp's limit for one text message
 
@@ -109,8 +110,30 @@ export function splitText(text: string, max = MAX_LENGTH): string[] {
   return parts;
 }
 
-/** Sends one text message and returns its WhatsApp message id. */
-export async function sendWhatsAppMessage(to: string, body: string): Promise<string | null> {
+/** The part of a message that Meta and YCloud write the same way. */
+export type OutgoingMessage =
+  | { type: "text"; text: { body: string } }
+  | { type: "reaction"; reaction: { message_id: string; emoji: string } }
+  | {
+      type: "interactive";
+      interactive: { body: { text: string } } & (
+        | { type: "list"; action: { button: string; sections: { rows: { id: string; title: string }[] }[] } }
+        | { type: "button"; action: { buttons: { type: "reply"; reply: { id: string; title: string } }[] } }
+      );
+    };
+
+export function menuMessage({ body, button, options }: Menu): OutgoingMessage {
+  const rows = options.map((title, i) => ({ id: `option-${i + 1}`, title }));
+  return {
+    type: "interactive",
+    interactive: button
+      ? { type: "list", body: { text: body }, action: { button, sections: [{ rows }] } }
+      : { type: "button", body: { text: body }, action: { buttons: rows.map((reply) => ({ type: "reply", reply })) } },
+  };
+}
+
+/** Sends one message and returns its WhatsApp message id. */
+export async function sendWhatsAppMessage(to: string, message: OutgoingMessage): Promise<string | null> {
   const version = process.env.WHATSAPP_API_VERSION || "v22.0";
   const token = requireEnv("WHATSAPP_ACCESS_TOKEN").trim();
   // A token pasted together with other lines would otherwise fail with an error that prints it.
@@ -125,7 +148,7 @@ export async function sendWhatsAppMessage(to: string, body: string): Promise<str
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body } }),
+      body: JSON.stringify({ messaging_product: "whatsapp", to, ...message }),
       signal: AbortSignal.timeout(15_000),
     },
   );

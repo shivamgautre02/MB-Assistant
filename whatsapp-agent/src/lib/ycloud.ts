@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { requireEnv } from "@/lib/env";
 import { phoneDigits } from "@/lib/phone";
-import { contentOf, type IncomingMessage, type RawMessage } from "@/lib/whatsapp";
+import { contentOf, type IncomingMessage, type OutgoingMessage, type RawMessage } from "@/lib/whatsapp";
 
 /**
  * YCloud connects a number that stays in use in the WhatsApp Business app
@@ -60,16 +60,15 @@ export function parseYCloudEvent(event: YCloudEvent): { incoming?: IncomingMessa
   return {};
 }
 
-/** Sends one text message and returns its WhatsApp message id. */
-export async function sendYCloudMessage(to: string, body: string): Promise<string | null> {
+/** Sends one message and returns its WhatsApp message id. */
+export async function sendYCloudMessage(to: string, message: OutgoingMessage): Promise<string | null> {
   const res = await fetch("https://api.ycloud.com/v2/whatsapp/messages/sendDirectly", {
     method: "POST",
     headers: { "X-API-Key": requireEnv("YCLOUD_API_KEY").trim(), "Content-Type": "application/json" },
     body: JSON.stringify({
       from: `+${phoneDigits(requireEnv("YCLOUD_PHONE_NUMBER"))}`,
       to: `+${to}`,
-      type: "text",
-      text: { body },
+      ...message,
     }),
     signal: AbortSignal.timeout(15_000),
   });
