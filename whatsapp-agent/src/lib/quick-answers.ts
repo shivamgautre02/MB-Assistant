@@ -1,4 +1,4 @@
-import { detectLanguage } from "@/lib/language-hint";
+import { chosenLanguage, detectLanguage } from "@/lib/language-hint";
 import { SYSTEM_PROMPT } from "@/lib/system-prompt";
 import type { Message } from "@/lib/types";
 
@@ -16,6 +16,19 @@ import type { Message } from "@/lib/types";
  */
 type History = Pick<Message, "role" | "content">[];
 
+/**
+ * Options the customer picks from, also understood when typed. With `button`
+ * they are a list that opens from that button; without it, up to 3 buttons.
+ */
+export type Menu = { body: string; button?: string; options: string[] };
+
+/**
+ * `text` is what the dashboard and the AI see. `handOver` leaves the chat to a
+ * person afterwards. A reaction is an emoji on the customer's message: WhatsApp
+ * does not count it, so it saves one of the month's free messages.
+ */
+export type QuickReply = { text: string; menu?: Menu; handOver?: boolean } | { reaction: string };
+
 /** Marathi, Marathi in English letters, Hindi, Hindi in English letters, English. */
 type Text = [string, string, string, string, string];
 
@@ -31,10 +44,11 @@ const WORDS = {
     "hi hii hello helo hey hlo namaste namaskar namskar namasker namste ram pranam good morning evening afternoon " +
     "नमस्ते नमस्कार नमस्कर नमस्के हेलो हॅलो हैलो हाय राम प्रणाम",
   thanks: "thanks thank thankyou thx dhanyavad dhanyawad dhanyvad shukriya aabhar abhar aabhari धन्यवाद शुक्रिया आभार आभारी थँक्यू थैंक्यू",
+  menu: "menu option options मेनू मेन्यू पर्याय विकल्प",
   help: "help madat madad sahayata मदत मदद सहायता",
   brand: "majurbook मजूरबुक मजुरबुक मजदूरबुक",
   want:
-    "need want required pahije pahijet pahijen payje payjet paije havet hava lagtil chahiye chaiye chahie chahiy milel miltil milega milenge miltat " +
+    "need want required pahije pahijet pahijen payje payjet paije havet hava havi lagtil chahiye chaiye chahie chahiy milel miltil milega milenge miltat " +
     "पाहिजे पाहिजेत हवे हवेत हवा हवी हवं लागतील चाहिए चाहिये मिळेल मिळतील मिलेगा मिलेंगे",
   how: "how kaise kese kaisa kasa kase kashi कैसे कसे कसा कशी",
   todo:
@@ -114,13 +128,27 @@ const WORKS: { tags: Tag[]; price: string; name: Text; unit: Text }[] = [
   { tags: ["spray"], price: "pesticide spraying", name: ["फवारणी", "Favarni", "छिड़काव", "Chhidkav", "Spraying"], unit: ["प्रति पंप", "per pump", "प्रति पंप", "per pump", "per pump"] },
   { tags: ["tractor"], price: "tractor", name: ["ट्रॅक्टर", "Tractor", "ट्रैक्टर", "Tractor", "Tractor"], unit: PER_DAY },
 ];
+/** More lines for the full rate list. The words of these works are not in WORDS, so questions about one go to the AI. */
+const MORE_RATES: Omit<(typeof WORKS)[number], "tags">[] = [
+  { price: "general farm labour", name: ["शेतमजुरी", "Shet majuri", "खेत मजदूरी", "Khet majdoori", "General farm work"], unit: PER_DAY },
+  { price: "chilli picking", name: ["मिरची तोडणी", "Mirchi todni", "मिर्च तुड़ाई", "Mirch tudai", "Chilli picking"], unit: ["प्रति किलो", "per kilo", "प्रति किलो", "per kilo", "per kg"] },
+  { price: "onion harvesting", name: ["कांदा काढणी", "Kanda kadhni", "प्याज खुदाई", "Pyaz khudai", "Onion harvesting"], unit: PER_DAY },
+  { price: "sugarcane cutting", name: ["ऊस तोडणी", "Us todni", "गन्ना कटाई", "Ganna katai", "Sugarcane cutting"], unit: ["प्रति टन", "per ton", "प्रति टन", "per ton", "per tonne"] },
+  { price: "fertilizer application", name: ["खत टाकणे", "Khat takne", "खाद डालना", "Khad dalna", "Fertilizer application"], unit: ["प्रति बॅग", "per bag", "प्रति बोरी", "per bag", "per bag"] },
+  { price: "harvester", name: ["हार्वेस्टर", "Harvester", "हार्वेस्टर", "Harvester", "Harvester"], unit: ["प्रति एकर", "per acre", "प्रति एकड़", "per acre", "per acre"] },
+];
 const WORK_TAGS = new Set<Tag>(WORKS.flatMap((work) => work.tags));
 
 /** One rate line, or null when that rate is no longer in the system prompt. */
-function rateLine({ price, name, unit }: (typeof WORKS)[number], voice: number) {
+function rateLine({ price, name, unit }: (typeof MORE_RATES)[number], voice: number) {
   const amount = SYSTEM_PROMPT.match(new RegExp(`[:,] ${price} (₹\\d+)`))?.[1];
   return amount ? `${name[voice]}: ${amount} ${unit[voice]}` : null;
 }
+
+const rateList = (voice: number) => {
+  const lines = [...WORKS, ...MORE_RATES].map((work) => rateLine(work, voice)).filter(Boolean);
+  return lines.length ? `${lines.join("\n")}\n${RATE_NOTE[voice]}` : null;
+};
 
 const INTRO: Text = [
   "नमस्कार! मी MajurBook चा automatic assistant आहे.",
@@ -146,12 +174,12 @@ const ANSWERS = {
     "Aapko khet ke liye majdoor chahiye, ya aap kaam dhundh rahe hain?",
     "Do you need workers for your farm, or are you looking for work?",
   ],
-  thanks: [
-    "धन्यवाद! आणखी काही मदत हवी असल्यास इथे लिहा. 🙏",
-    "Dhanyavad! Ankhi kahi madat havi aslyas ithe liha. 🙏",
-    "धन्यवाद! और कोई मदद चाहिए तो यहाँ लिखिए। 🙏",
-    "Dhanyavad! Aur koi madad chahiye to yahan likhiye. 🙏",
-    "Thank you! Write here if you need any more help. 🙏",
+  choose: [
+    "खालील बटण दाबून निवडा, किंवा तुमचा प्रश्न इथे लिहा.",
+    "Khalche button dabun nivda, kiva tumcha prashna ithe liha.",
+    "नीचे का बटन दबाकर चुनिए, या अपना सवाल यहाँ लिखिए।",
+    "Neeche ka button dabakar chuniye, ya apna sawaal yahan likhiye.",
+    "Tap the button below to choose, or type your question here.",
   ],
   about: [
     "MajurBook वर महाराष्ट्रातील शेतकरी जवळच्या मजुरांना थेट काम देऊ शकतात, मध्यस्थाशिवाय. सध्या मजूर फक्त नागपूर आणि चंद्रपूर जिल्ह्यात आहेत. वेबसाइट: https://majurbook.com",
@@ -216,7 +244,68 @@ const ANSWERS = {
     "Abhi majdoor sirf Nagpur aur Chandrapur jile mein available hain, aur har gaon mein nahi hain. Baaki jilon mein seva abhi shuru nahi hui hai.",
     "Workers are available only in Nagpur and Chandrapur districts right now, and not in every village. MajurBook has not started in other districts yet.",
   ],
+  cancel: [
+    "बुकिंग रद्द करायची असल्यास शक्य तितक्या लवकर करा आणि मजुराला कळवा. या चॅटमधून बुकिंग रद्द होत नाही. अडचण आल्यास कॉल करा: +91 96734 37109",
+    "Booking radd karaychi aslyas shakya titkya lavkar kara ani majurala kalva. Ya chat madhun booking radd hot nahi. Adchan alyas call kara: +91 96734 37109",
+    "बुकिंग रद्द करनी हो तो जितनी जल्दी हो सके कीजिए और मजदूर को बता दीजिए। इस चैट से बुकिंग रद्द नहीं होती। दिक्कत आए तो कॉल कीजिए: +91 96734 37109",
+    "Booking radd karni ho to jitni jaldi ho sake kijiye aur majdoor ko bata dijiye. Is chat se booking radd nahi hoti. Dikkat aaye to call kijiye: +91 96734 37109",
+    "To cancel a booking, do it as early as possible and tell the worker. Bookings cannot be cancelled in this chat. If you have trouble, call +91 96734 37109",
+  ],
+  team: [
+    "MajurBook टीम हे चॅट पाहील. तुमची अडचण आणि गाव इथे लिहा. कॉलसाठी: +91 96734 37109",
+    "MajurBook team he chat pahil. Tumchi adchan ani gaon ithe liha. Call sathi: +91 96734 37109",
+    "MajurBook टीम यह चैट देखेगी। अपनी दिक्कत और गाँव यहाँ लिखिए। कॉल के लिए: +91 96734 37109",
+    "MajurBook team yeh chat dekhegi. Apni dikkat aur gaon yahan likhiye. Call ke liye: +91 96734 37109",
+    "The MajurBook team will look at this chat. Write your problem and village here. To call: +91 96734 37109",
+  ],
 } satisfies Record<string, Text>;
+
+const MENU_BUTTON: Text = ["पर्याय निवडा", "Paryay nivda", "विकल्प चुनें", "Option chunein", "Choose an option"];
+
+/**
+ * The options, each answered in full with one message. WhatsApp allows 10
+ * options of up to 24 characters. No title may repeat in another language: the
+ * title a customer sends back tells which language to answer in.
+ */
+const OPTIONS: { answer: keyof typeof ANSWERS | "rates" | "language"; title: Text }[] = [
+  { answer: "book", title: ["मजूर हवेत", "Majur havet", "मजदूर चाहिए", "Majdoor chahiye", "Book workers"] },
+  { answer: "rates", title: ["मजुरीचे दर", "Majuriche dar", "मजदूरी के रेट", "Majdoori ke rate", "Wage rates"] },
+  { answer: "register", title: ["मला काम हवे", "Mala kaam have", "मुझे काम चाहिए", "Mujhe kaam chahiye", "I need work"] },
+  { answer: "area", title: ["सेवा कुठे आहे?", "Seva kuthe ahe?", "सेवा कहाँ है?", "Seva kahan hai?", "Where is it available?"] },
+  { answer: "fee", title: ["फी किती आहे?", "Fee kiti ahe?", "फीस कितनी है?", "Fees kitni hai?", "What is the fee?"] },
+  { answer: "app", title: ["ॲप कुठे मिळेल?", "App kuthe milel?", "ऐप कहाँ मिलेगा?", "App kahan milega?", "Where is the app?"] },
+  { answer: "cancel", title: ["बुकिंग रद्द करणे", "Booking radd karne", "बुकिंग रद्द करना", "Booking radd karna", "Cancel a booking"] },
+  { answer: "language", title: ["भाषा बदला", "Bhasha badla", "भाषा बदलें", "Bhasha badlein", "Change language"] },
+  { answer: "team", title: ["टीमशी बोलायचे आहे", "Team shi bolayche ahe", "टीम से बात करनी है", "Team se baat karni hai", "Talk to the team"] },
+];
+
+/** The option a message names, exactly as in the menu. */
+function optionOf(text: string) {
+  const wanted = text.trim().toLowerCase();
+  for (const { answer, title } of OPTIONS) {
+    const voice = title.findIndex((t) => t.toLowerCase() === wanted);
+    if (voice >= 0) return { answer, voice };
+  }
+  return null;
+}
+
+const withMenu = (menu: Menu): QuickReply => ({
+  text: `${menu.body}\n\n${menu.options.map((o) => `▸ ${o}`).join("\n")}`,
+  menu,
+});
+
+const menuReply = (voice: number, intro: string) =>
+  withMenu({
+    body: `${intro}${ANSWERS.greeting[voice]} ${ANSWERS.choose[voice]}`,
+    button: MENU_BUTTON[voice],
+    options: OPTIONS.map(({ title }) => title[voice]),
+  });
+
+const ASK_LANGUAGE = "भाषा निवडा • भाषा चुनिए • Choose your language";
+const languageReply = (intro: string) => withMenu({ body: `${intro}${ASK_LANGUAGE}`, options: ["मराठी", "हिंदी", "English"] });
+/** The buttons are in these scripts, whatever letters the person used before. */
+const VOICE_OF_CHOICE = { Marathi: 0, Hindi: 2, English: 4 };
+const asksLanguage = (text: string) => /^(language|bhasha|भाषा)[\s?.!]*$/iu.test(text.trim());
 
 /**
  * Which topics lead to which answer. The message must have all of `all`, one of
@@ -225,7 +314,6 @@ const ANSWERS = {
  */
 const RULES: { answer: keyof typeof ANSWERS; all: Tag[]; any?: Tag[]; also?: Tag[]; start?: true }[] = [
   { answer: "greeting", all: [], any: ["greet", "help"], also: ["brand", "want"], start: true },
-  { answer: "thanks", all: ["thanks"], also: ["brand"] },
   { answer: "about", all: ["brand"], also: ["greet"] },
   { answer: "askWork", all: ["worker", "want"], also: ["greet", "brand", "where"], start: true },
   { answer: "book", all: ["book"], any: ["how", "todo"], also: ["worker", "greet", "brand", "where"] },
@@ -239,14 +327,25 @@ const RULES: { answer: keyof typeof ANSWERS; all: Tag[]; any?: Tag[]; also?: Tag
 ];
 
 const onlyHas = (tags: Set<Tag>, allowed: Tag[]) => [...tags].every((tag) => allowed.includes(tag));
+const isThanks = (text: string) => {
+  const tags = tagsOf(text);
+  return !!tags?.has("thanks") && onlyHas(tags, ["thanks", "brand"]);
+};
+/** "Ok", "thik ahe": nothing to answer, unless it answers a question. */
+const isOk = (text: string) =>
+  /^(ok|okay|okk|k|thik|theek|thike|theekay|accha|acha|achha|barobar|ठीक|ओके|अच्छा|बरं|बरोबर)( (hai|he|ahe|aahe|है|आहे))?[\s.!👍🙏]*$/iu.test(text.trim());
 const isGreeting = (text: string) => {
   const tags = tagsOf(text);
   return !!tags?.size && onlyHas(tags, ["greet", "help", "brand", "want"]) && (tags.has("greet") || tags.has("help"));
 };
 
+/** Picked from a menu or asking for one, so it says nothing about the person's own work. */
+const isChoice = (text: string) =>
+  !!optionOf(text) || !!chosenLanguage(text) || asksLanguage(text) || !!tagsOf(text)?.has("menu");
+
 /** The ready answer for the last message, without the introduction. */
 function findAnswer(tags: Set<Tag>, voice: number, earlier: string[]): string | null {
-  const isStart = earlier.every(isGreeting);
+  const isStart = earlier.every((text) => isGreeting(text) || isChoice(text));
   const workTags = [...tags].filter((tag) => WORK_TAGS.has(tag));
   const rest = new Set([...tags].filter((tag) => !WORK_TAGS.has(tag)));
   const work = WORKS.find(({ tags: t }) => t.length === workTags.length && t.every((tag) => tags.has(tag)));
@@ -260,8 +359,7 @@ function findAnswer(tags: Set<Tag>, voice: number, earlier: string[]): string | 
     }
     // Someone who already told their work wants that rate, not the whole list.
     if (!isStart) return null;
-    const lines = WORKS.map((w) => rateLine(w, voice)).filter(Boolean);
-    return lines.length ? `${lines.join("\n")}\n${RATE_NOTE[voice]}` : null;
+    return rateList(voice);
   }
   if (work) {
     const asksWorkers = rest.has("worker") && rest.has("want") && onlyHas(rest, ["worker", "want", "greet", "brand"]);
@@ -277,23 +375,65 @@ function findAnswer(tags: Set<Tag>, voice: number, earlier: string[]): string | 
   return rule ? ANSWERS[rule.answer][voice] : null;
 }
 
+/**
+ * Language and letters to answer in, or null when nothing shows them. What the
+ * person picked with a button holds until they write in a clear language: "hello"
+ * after choosing हिंदी must not turn the menu into English letters.
+ */
+function voiceOf(history: History): number | null {
+  const picked = history.findLastIndex((m) => m.role === "user" && (chosenLanguage(m.content) || optionOf(m.content)));
+  const written = detectLanguage(history.slice(picked + 1));
+  if (written) return written.language === "English" ? 4 : (written.language === "Marathi" ? 0 : 2) + (written.latin ? 1 : 0);
+  if (picked < 0) return null;
+  const chosen = chosenLanguage(history[picked].content);
+  return chosen ? VOICE_OF_CHOICE[chosen] : (optionOf(history[picked].content)?.voice ?? null);
+}
+
 /** A ready answer to the newest message, or null when the AI should answer. */
-export function quickAnswer(history: History): string | null {
+export function quickAnswer(history: History): QuickReply | null {
   const last = history.at(-1);
   if (last?.role !== "user") return null;
-  const tags = tagsOf(last.content);
-  if (!tags?.size) return null;
 
   // Earlier messages still waiting for an answer need the AI, which answers all of them at once.
   const before = history.slice(0, -1);
   const answered = before.findLastIndex((m) => m.role === "assistant");
-  if (!before.slice(answered + 1).every((m) => isGreeting(m.content))) return null;
+  const settled = (text: string) => isGreeting(text) || isThanks(text) || isOk(text);
+  if (!before.slice(answered + 1).every((m) => settled(m.content))) return null;
 
-  const { language, latin } = detectLanguage(history) ?? { language: "Marathi", latin: false };
-  const voice = language === "English" ? 4 : (language === "Marathi" ? 0 : 2) + (latin ? 1 : 0);
+  const chosen = chosenLanguage(last.content);
+  if (chosen) return menuReply(VOICE_OF_CHOICE[chosen], answered < 0 ? `${INTRO[VOICE_OF_CHOICE[chosen]]} ` : "");
+  if (asksLanguage(last.content)) return languageReply(answered < 0 ? `${INTRO[0]}\n\n` : "");
+
+  const option = optionOf(last.content);
+  if (option) {
+    const { answer, voice } = option;
+    if (answer === "language") return languageReply(answered < 0 ? `${INTRO[voice]}\n\n` : "");
+    const text = answer === "rates" ? rateList(voice) : ANSWERS[answer][voice];
+    if (!text) return null;
+    return { text: answered < 0 ? `${INTRO[voice]} ${text}` : text, handOver: answer === "team" };
+  }
+  if (isThanks(last.content)) return { reaction: "🙏" };
+  if (isOk(last.content)) {
+    const asked = answered < 0 || before[answered].content.includes("?");
+    return asked ? null : { reaction: "👍" };
+  }
+
+  const tags = tagsOf(last.content);
+  if (!tags?.size) return null;
+
+  const known = voiceOf(history);
+  const voice = known ?? 0;
+  const menu = () =>
+    known !== null ? menuReply(voice, answered < 0 ? `${INTRO[voice]} ` : "") : languageReply(answered < 0 ? `${INTRO[voice]}\n\n` : "");
+  if (tags.has("menu")) return onlyHas(tags, ["menu", "greet", "help", "want", "brand"]) ? menu() : null;
   const answer = findAnswer(tags, voice, before.filter((m) => m.role === "user").map((m) => m.content));
   if (!answer) return null;
+  if (answer === ANSWERS.greeting[voice]) {
+    // Greeted again right after the buttons: maybe they do not show on that phone, so let the AI ask.
+    const shown = answered >= 0 && [ASK_LANGUAGE, ...ANSWERS.greeting].some((text) => before[answered].content.includes(text));
+    return shown ? null : menu();
+  }
   // Asked again after the same ready answer: it did not help, so let the AI try.
   if (before.some((m) => m.role === "assistant" && m.content.includes(answer))) return null;
-  return answered < 0 ? `${INTRO[voice]} ${answer}` : answer;
+  return { text: answered < 0 ? `${INTRO[voice]} ${answer}` : answer };
 }

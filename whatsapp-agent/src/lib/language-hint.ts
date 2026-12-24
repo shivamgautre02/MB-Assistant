@@ -23,7 +23,18 @@ const LANGUAGE_OF = new Map(
   ),
 );
 
+/** The language buttons a new customer gets, and the same names typed. */
+const CHOICES: Record<string, Language> = {
+  मराठी: "Marathi", marathi: "Marathi",
+  हिंदी: "Hindi", हिन्दी: "Hindi", hindi: "Hindi",
+  english: "English", इंग्रजी: "English", अंग्रेजी: "English",
+};
+/** The language a message chooses, when it is nothing but a language's name. */
+export const chosenLanguage = (text: string): Language | null => CHOICES[text.trim().toLowerCase()] ?? null;
+
 function languageOf(text: string): Language | null {
+  const chosen = chosenLanguage(text);
+  if (chosen) return chosen;
   const score: Record<Language, number> = { Marathi: 0, Hindi: 0, English: 0 };
   for (const word of text.toLowerCase().split(/[^\p{L}\p{M}]+/u)) {
     const language = LANGUAGE_OF.get(word);
