@@ -9,11 +9,11 @@ import type { Message } from "@/lib/types";
 const WORDS = {
   Marathi:
     "payje pahije pahijet paije payjet havet hava havi mala sati sathi saathi ahe aahe ahet aahet kuthe kuthla kadhi " +
-    "kiti kasa kashi kase sanga dya ani aani shetat sheti madhe udya amhi tumhi majha majhi maza mazi tumcha tumchi milel karaycha karaychi karayche " +
+    "kiti kasa kashi kase sanga dya ani aani shetat sheti madhe udya amhi tumhi majha majhi maza mazi tumcha tumchi milel karaycha karaychi karayche kraycha kraychi krayche " +
     "आहे आहेत पाहिजे पाहिजेत हवा हवी हवे हवेत मला साठी कुठे कधी काय किती कसा कशी कसे सांगा द्या आणि शेतात मध्ये उद्या आम्ही तुम्ही माझा माझी माझे तुमचा तुमची मिळेल",
   Hindi:
-    "chahiye chaiye chahie mujhe muje hai hain liye kahan kaha kab kya kitna kitne kaise batao bataye bataiye dijiye mera meri mere aap aapka hum mein karna milega " +
-    "है हैं चाहिए मुझे लिए कहाँ कहां कब क्या कितना कितने कैसे बताओ बताइए बताएं दीजिए मेरा मेरी मेरे आप हम में मैं और करना मिलेगा",
+    "chahiye chaiye chahie mujhe muje hai hain liye kahan kaha kab kya kitna kitne kaise batao bataye bataiye dijiye mera meri mere aap aapka hum mein karna milega karo karte kre kro krna krni krte " +
+    "है हैं चाहिए मुझे लिए कहाँ कहां कब क्या कितना कितने कैसे बताओ बताइए बताएं दीजिए मेरा मेरी मेरे आप हम में मैं और करना मिलेगा करो करते",
   English: "the is are what how when where which need want please can i my you your does",
 };
 type Language = keyof typeof WORDS;

@@ -40,12 +40,14 @@ const WORDS = {
   help: "help madat madad sahayata मदत मदद सहायता",
   brand: "majurbook मजूरबुक मजुरबुक मजदूरबुक",
   want:
-    "need want required pahije pahijet pahijen payje payjet paije havet hava havi lagtil chahiye chaiye chahie chahiy milel miltil milega milenge miltat " +
+    "need want required mile pahije pahijet pahijen payje payjet paije havet hava havi lagtil chahiye chaiye chahie chahiy milel miltil milega milenge miltat " +
     "पाहिजे पाहिजेत हवे हवेत हवा हवी हवं लागतील चाहिए चाहिये मिळेल मिळतील मिलेगा मिलेंगे",
-  how: "how kaise kese kaisa kasa kase kashi कैसे कसे कसा कशी",
+  how: "how kaise kese kse kaisa kasa kase kashi कैसे कसे कसा कशी",
   todo:
-    "karna karni kare karen karu karein karaycha karaychi karayche karaych karavi karvi " +
-    "करना करनी करे करें करू करायचा करायची करायचे करायचं करावी",
+    "karna karni kare karen karu karein karo karte kara karaycha karaychi karayche karaych karavi karvi " +
+    // As people shorten them: "majur kaise book kre".
+    "krna krni kre kren kru krein kro krte kra kraycha kraychi krayche " +
+    "करना करनी करे करें करू करु करो करते करा करायचा करायची करायचे करायचं करावी",
   where: "where kahan kaha kuthe kuthun kidhar कहाँ कहां कुठे कुठून",
   which: "which konta konte kontya kontyaa kaunsa kaunse kaun kis kin कोणते कोणत्या कोणता कौनसे कौन किस किन",
   rate: "rate rates price wage wages majuri majdoori mazduri mazdoori dar रेट दर मजुरी मजूरी मजदूरी",
@@ -54,6 +56,7 @@ const WORDS = {
     "मजूर मजुर मजदूर मजूरांची मजुरांचा मजुराचा मजूराचा मजदूरों कामगार वर्कर लेबर",
   job: "job jobs work kaam kam rojgar काम कामे जॉब रोजगार",
   book: "book booking बुक बुकिंग",
+  cancel: "cancel radd रद्द कैंसिल कैंसल कॅन्सल",
   register: "register registration nondani nondni naondani रजिस्टर रजिस्ट्रेशन नोंदणी पंजीकरण",
   app: "app apps application playstore play store download install ॲप ऐप एप अॅप प्लेस्टोर डाउनलोड इन्स्टॉल",
   fee: "free fee fees commission mofat muft फ्री फी फीस शुल्क कमिशन कमीशन मोफत मुफ्त",
@@ -285,10 +288,12 @@ const VOICE_OF_CHOICE = { Marathi: 0, Hindi: 2, English: 4 };
 const RULES: { answer: keyof typeof ANSWERS; all: Tag[]; any?: Tag[]; also?: Tag[]; start?: true }[] = [
   { answer: "greeting", all: [], any: ["greet", "help"], also: ["brand", "want"], start: true },
   { answer: "about", all: ["brand"], also: ["greet"] },
+  { answer: "book", all: ["worker", "want", "how"], also: ["greet", "brand", "job"] },
   { answer: "askWork", all: ["worker", "want"], also: ["greet", "brand", "where"], start: true },
   { answer: "book", all: ["book"], any: ["how", "todo"], also: ["worker", "greet", "brand", "where"] },
+  { answer: "cancel", all: ["cancel"], also: ["book", "how", "todo", "want", "greet", "brand"] },
   { answer: "register", all: ["register"], also: ["how", "todo", "want", "job", "worker", "where", "greet", "brand"] },
-  { answer: "register", all: ["job", "want"], also: ["where", "greet", "brand"] },
+  { answer: "register", all: ["job", "want"], also: ["how", "where", "greet", "brand"] },
   { answer: "app", all: ["app"], also: ["how", "todo", "want", "where", "greet", "brand"] },
   { answer: "fee", all: ["fee"], also: ["register", "greet", "brand"] },
   { answer: "contact", all: ["contact"], also: ["want", "help", "greet", "brand"] },
